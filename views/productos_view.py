@@ -1,0 +1,522 @@
+import tkinter as tk
+from tkinter import ttk, messagebox
+
+from database.producto_dao import (
+    listar_productos,
+    actualizar_producto,
+    dar_de_baja,
+    reactivar_producto as dao_reactivar_producto,
+    agregar_existencia as dao_agregar_existencia,
+    listar_productos_inactivos,
+    guardar_producto,
+    buscar_por_codigo
+)
+from models.producto import Producto
+
+
+class ProductosView:
+
+    def __init__(self, parent, volver_menu=None):
+        self.volver_menu = volver_menu
+        self.frame = tk.Frame(parent)
+        self.crear_interfaz()
+        self.cargar_productos()
+
+    # -----------------------------------------
+    # INTERFAZ
+    # -----------------------------------------
+
+    def crear_interfaz(self):
+        titulo = tk.Label(
+            self.frame,
+            text="PRODUCTOS E INVENTARIO",
+            font=("Arial", 22, "bold")
+        )
+        titulo.pack(pady=(20, 15))
+
+        # -----------------------------------------
+        # Botones principales
+        # -----------------------------------------
+        frame_botones = tk.Frame(self.frame)
+        frame_botones.pack(pady=10)
+
+        self.btn_nuevo = tk.Button(
+            frame_botones,
+            text="NUEVO PRODUCTO",
+            width=15,
+            command=self.nuevo_producto
+        )
+        self.btn_nuevo.pack(side="left", padx=5)
+
+        self.btn_actualizar = tk.Button(
+            frame_botones,
+            text="ACTUALIZAR",
+            width=15,
+            command=self.cargar_productos
+        )
+        self.btn_actualizar.pack(side="left", padx=5)
+
+        self.btn_editar = tk.Button(
+            frame_botones,
+            text="EDITAR",
+            width=15,
+            command=self.editar_producto
+        )
+        self.btn_editar.pack(side="left", padx=5)
+
+        self.btn_existencia = tk.Button(
+            frame_botones,
+            text="AGREGAR EXISTENCIA",
+            width=18,
+            command=self.agregar_existencia
+        )
+        self.btn_existencia.pack(side="left", padx=5)
+
+        self.btn_baja = tk.Button(
+            frame_botones,
+            text="DAR DE BAJA",
+            width=15,
+            command=self.dar_de_baja_producto
+        )
+        self.btn_baja.pack(side="left", padx=5)
+
+        self.btn_reactivar = tk.Button(
+            frame_botones,
+            text="REACTIVAR",
+            width=15,
+            command=self.reactivar_producto
+        )
+        self.btn_reactivar.pack(side="left", padx=5)
+
+        self.btn_menu = tk.Button(
+            frame_botones,
+            text="VOLVER AL MENÚ",
+            width=18,
+            command=self.ir_al_menu
+        )
+        self.btn_menu.pack(side="left", padx=5)
+
+        # -----------------------------------------
+        # Tabla
+        # -----------------------------------------
+        frame_tabla = tk.Frame(self.frame)
+        frame_tabla.pack(fill="both", expand=True, padx=30, pady=15)
+
+        columnas = ("id", "codigo", "nombre", "precio", "tipo", "existencia")
+
+        self.tabla = ttk.Treeview(
+            frame_tabla,
+            columns=columnas,
+            show="headings"
+        )
+
+        self.tabla.heading("id", text="ID")
+        self.tabla.heading("codigo", text="Código de barras")
+        self.tabla.heading("nombre", text="Nombre")
+        self.tabla.heading("precio", text="Precio")
+        self.tabla.heading("tipo", text="Tipo de venta")
+        self.tabla.heading("existencia", text="Existencia")
+
+        self.tabla.column("id", width=60, anchor="center")
+        self.tabla.column("codigo", width=150, anchor="center")
+        self.tabla.column("nombre", width=250)
+        self.tabla.column("precio", width=100, anchor="center")
+        self.tabla.column("tipo", width=120, anchor="center")
+        self.tabla.column("existencia", width=100, anchor="center")
+
+        scrollbar = ttk.Scrollbar(
+            frame_tabla,
+            orient="vertical",
+            command=self.tabla.yview
+        )
+
+        self.tabla.configure(yscrollcommand=scrollbar.set)
+        self.tabla.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+    # -----------------------------------------
+    # CARGAR PRODUCTOS
+    # -----------------------------------------
+
+    def cargar_productos(self):
+        for fila in self.tabla.get_children():
+            self.tabla.delete(fila)
+
+        productos = listar_productos()
+
+        for producto in productos:
+            self.tabla.insert(
+                "",
+                tk.END,
+                iid=str(producto.id_producto),
+                values=(
+                    producto.id_producto,
+                    producto.codigo_barras,
+                    producto.nombre,
+                    f"${float(producto.precio):.2f}",
+                    producto.tipo_venta,
+                    producto.existencia
+                )
+            )
+
+    # -----------------------------------------
+    # OBTENER PRODUCTO SELECCIONADO
+    # -----------------------------------------
+
+    def obtener_seleccionado(self):
+        seleccion = self.tabla.selection()
+
+        if not seleccion:
+            messagebox.showwarning("Atención", "Selecciona un producto.")
+            return None
+
+        return int(seleccion[0])
+
+    # -----------------------------------------
+    # EDITAR
+    # -----------------------------------------
+
+    def editar_producto(self):
+        id_producto = self.obtener_seleccionado()
+        if id_producto is None:
+            return
+
+        fila = self.tabla.item(str(id_producto), "values")
+
+        ventana = tk.Toplevel(self.frame)
+        ventana.title("Editar producto")
+        ventana.geometry("450x350")
+
+        campos = [
+            ("Código de barras", fila[1]),
+            ("Nombre", fila[2]),
+            ("Precio", fila[3].replace("$", "")),
+            ("Tipo de venta", fila[4])
+        ]
+
+        entradas = []
+
+        for texto, valor in campos:
+            tk.Label(ventana, text=texto, font=("Arial", 11)).pack(pady=(10, 2))
+            entrada = tk.Entry(ventana, width=35, font=("Arial", 11))
+            entrada.insert(0, valor)
+            entrada.pack()
+            entradas.append(entrada)
+
+        def guardar():
+            try:
+                codigo = entradas[0].get().strip()
+                nombre = entradas[1].get().strip()
+                precio = float(entradas[2].get())
+                tipo = entradas[3].get().strip()
+
+                if not codigo or not nombre:
+                    raise ValueError("Código y nombre son obligatorios.")
+
+                if precio <= 0:
+                    raise ValueError("El precio debe ser mayor que cero.")
+
+                producto = Producto(
+                    id_producto=id_producto,
+                    codigo_barras=codigo,
+                    nombre=nombre,
+                    precio=precio,
+                    tipo_venta=tipo
+                )
+
+                filas_modificadas = actualizar_producto(producto)
+
+                if filas_modificadas == 0:
+                    raise ValueError("No se pudo modificar el producto.")
+
+                ventana.destroy()
+                self.cargar_productos()
+                messagebox.showinfo("Éxito", "Producto actualizado correctamente.")
+
+            except ValueError as e:
+                messagebox.showwarning("Datos inválidos", str(e))
+
+        tk.Button(ventana, text="GUARDAR", width=15, command=guardar).pack(pady=20)
+
+    # -----------------------------------------
+    # AGREGAR EXISTENCIA
+    # -----------------------------------------
+
+    def agregar_existencia(self):
+        id_producto = self.obtener_seleccionado()
+        if id_producto is None:
+            return
+
+        ventana = tk.Toplevel(self.frame)
+        ventana.title("Agregar existencia")
+        ventana.geometry("350x180")
+
+        tk.Label(
+            ventana,
+            text="Cantidad a agregar:",
+            font=("Arial", 11)
+        ).pack(pady=(20, 5))
+
+        entrada = tk.Entry(ventana, width=15, font=("Arial", 12))
+        entrada.pack()
+
+        def guardar():
+            try:
+                cantidad = float(entrada.get())
+
+                if cantidad <= 0:
+                    raise ValueError("La cantidad debe ser mayor que cero.")
+
+                filas = dao_agregar_existencia(id_producto, cantidad)
+
+                if filas == 0:
+                    raise ValueError("No se pudo actualizar la existencia.")
+
+                ventana.destroy()
+                self.cargar_productos()
+                messagebox.showinfo("Éxito", "Existencia actualizada correctamente.")
+
+            except ValueError as e:
+                messagebox.showwarning("Cantidad inválida", str(e))
+
+        tk.Button(ventana, text="AGREGAR", width=15, command=guardar).pack(pady=15)
+
+    # -----------------------------------------
+    # DAR DE BAJA
+    # -----------------------------------------
+
+    def dar_de_baja_producto(self):
+        id_producto = self.obtener_seleccionado()
+        if id_producto is None:
+            return
+
+        confirmar = messagebox.askyesno(
+            "Confirmar",
+            "¿Deseas dar de baja este producto?"
+        )
+        if not confirmar:
+            return
+
+        filas = dar_de_baja(id_producto)
+
+        if filas == 0:
+            messagebox.showwarning("Atención", "No se pudo dar de baja el producto.")
+            return
+
+        self.cargar_productos()
+        messagebox.showinfo("Éxito", "Producto dado de baja correctamente.")
+
+    # -----------------------------------------
+    # REACTIVAR
+    # -----------------------------------------
+
+    def reactivar_producto(self):
+        productos = listar_productos_inactivos()
+
+        if not productos:
+            messagebox.showinfo("Productos inactivos", "No hay productos dados de baja.")
+            return
+
+        ventana = tk.Toplevel(self.frame)
+        ventana.title("Productos dados de baja")
+        ventana.geometry("850x500")
+        ventana.resizable(False, False)
+
+        titulo = tk.Label(
+            ventana,
+            text="PRODUCTOS DADOS DE BAJA",
+            font=("Arial", 18, "bold")
+        )
+        titulo.pack(pady=15)
+
+        columnas = ("id", "codigo", "nombre", "precio", "tipo", "existencia")
+        tabla = ttk.Treeview(ventana, columns=columnas, show="headings")
+
+        tabla.heading("id", text="ID")
+        tabla.heading("codigo", text="Código")
+        tabla.heading("nombre", text="Nombre")
+        tabla.heading("precio", text="Precio")
+        tabla.heading("tipo", text="Tipo")
+        tabla.heading("existencia", text="Existencia")
+
+        tabla.column("id", width=50, anchor="center")
+        tabla.column("codigo", width=130, anchor="center")
+        tabla.column("nombre", width=250)
+        tabla.column("precio", width=100, anchor="center")
+        tabla.column("tipo", width=100, anchor="center")
+        tabla.column("existencia", width=100, anchor="center")
+
+        tabla.pack(fill="both", expand=True, padx=20, pady=10)
+
+        for producto in productos:
+            tabla.insert(
+                "",
+                tk.END,
+                iid=str(producto.id_producto),
+                values=(
+                    producto.id_producto,
+                    producto.codigo_barras,
+                    producto.nombre,
+                    f"${float(producto.precio):.2f}",
+                    producto.tipo_venta,
+                    producto.existencia
+                )
+            )
+
+        def reactivar():
+            seleccion = tabla.selection()
+
+            if not seleccion:
+                messagebox.showwarning("Atención", "Selecciona un producto.")
+                return
+
+            id_producto = int(seleccion[0])
+
+            confirmar = messagebox.askyesno(
+                "Confirmar",
+                "¿Deseas reactivar este producto?"
+            )
+            if not confirmar:
+                return
+
+            filas = dao_reactivar_producto(id_producto)
+
+            if filas == 0:
+                messagebox.showwarning("Atención", "No se pudo reactivar el producto.")
+                return
+
+            ventana.destroy()
+            self.cargar_productos()
+            messagebox.showinfo("Éxito", "Producto reactivado correctamente.")
+
+        boton = tk.Button(
+            ventana,
+            text="REACTIVAR PRODUCTO",
+            width=20,
+            height=2,
+            font=("Arial", 11),
+            command=reactivar
+        )
+        boton.pack(pady=15)
+
+    # -----------------------------------------
+    # NUEVO PRODUCTO
+    # -----------------------------------------
+
+    def nuevo_producto(self):
+        ventana = tk.Toplevel(self.frame)
+        ventana.title("Registrar producto")
+        ventana.geometry("450x500")
+        ventana.resizable(False, False)
+
+        titulo = tk.Label(
+            ventana,
+            text="REGISTRAR PRODUCTO",
+            font=("Arial", 18, "bold")
+        )
+        titulo.pack(pady=20)
+
+        # Código de barras
+        tk.Label(ventana, text="Código de barras:", font=("Arial", 11)).pack(pady=(5, 2))
+        txt_codigo = tk.Entry(ventana, width=35, font=("Arial", 11))
+        txt_codigo.pack()
+
+        # Nombre
+        tk.Label(ventana, text="Nombre:", font=("Arial", 11)).pack(pady=(10, 2))
+        txt_nombre = tk.Entry(ventana, width=35, font=("Arial", 11))
+        txt_nombre.pack()
+
+        # Precio
+        tk.Label(ventana, text="Precio de venta:", font=("Arial", 11)).pack(pady=(10, 2))
+        txt_precio = tk.Entry(ventana, width=35, font=("Arial", 11))
+        txt_precio.pack()
+
+        # Tipo de venta
+        tk.Label(ventana, text="Tipo de venta:", font=("Arial", 11)).pack(pady=(10, 2))
+        combo_tipo = ttk.Combobox(
+            ventana,
+            values=("pieza", "peso"),
+            state="readonly",
+            width=32,
+            font=("Arial", 11)
+        )
+        combo_tipo.current(0)
+        combo_tipo.pack()
+
+        # Existencia
+        tk.Label(ventana, text="Existencia inicial:", font=("Arial", 11)).pack(pady=(10, 2))
+        txt_existencia = tk.Entry(ventana, width=35, font=("Arial", 11))
+        txt_existencia.insert(0, "0")
+        txt_existencia.pack()
+
+        def guardar():
+            try:
+                codigo = txt_codigo.get().strip()
+                nombre = txt_nombre.get().strip()
+
+                if not codigo:
+                    raise ValueError("El código de barras es obligatorio.")
+
+                if not nombre:
+                    raise ValueError("El nombre del producto es obligatorio.")
+
+                try:
+                    precio = float(txt_precio.get())
+                except ValueError:
+                    raise ValueError("El precio no es válido.")
+
+                if precio <= 0:
+                    raise ValueError("El precio debe ser mayor que cero.")
+
+                try:
+                    existencia = float(txt_existencia.get())
+                except ValueError:
+                    raise ValueError("La existencia no es válida.")
+
+                if existencia < 0:
+                    raise ValueError("La existencia no puede ser negativa.")
+
+                tipo_venta = combo_tipo.get()
+
+                # Comprobar código duplicado
+                producto_existente = buscar_por_codigo(codigo)
+
+                if producto_existente is not None:
+                    raise ValueError("Ya existe un producto con ese código de barras.")
+
+                # Crear producto
+                producto = Producto(
+                    codigo_barras=codigo,
+                    nombre=nombre,
+                    precio=precio,
+                    tipo_venta=tipo_venta,
+                    existencia=existencia,
+                    activo=1
+                )
+
+                guardar_producto(producto)
+
+                ventana.destroy()
+                self.cargar_productos()
+                messagebox.showinfo("Éxito", "Producto registrado correctamente.")
+
+            except ValueError as e:
+                messagebox.showwarning("Datos inválidos", str(e))
+
+        boton_guardar = tk.Button(
+            ventana,
+            text="GUARDAR",
+            width=15,
+            height=2,
+            font=("Arial", 11),
+            command=guardar
+        )
+        boton_guardar.pack(pady=25)
+
+    # -----------------------------------------
+    # NAVEGACIÓN
+    # -----------------------------------------
+
+    def ir_al_menu(self):
+        if self.volver_menu is not None:
+            self.volver_menu()

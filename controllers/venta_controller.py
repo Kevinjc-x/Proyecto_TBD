@@ -12,6 +12,7 @@ from database.venta_dao import (
 from models.carrito import Carrito
 from models.venta import Venta
 from utils.dinero import calcular_cambio
+from utils.sesion import SesionActual
 
 
 class VentaController:
@@ -130,7 +131,8 @@ class VentaController:
 
         id_venta = registrar_venta(
             venta,
-            self.carrito.detalles
+            self.carrito.detalles,
+            id_usuario=SesionActual.id_usuario()
         )
 
         detalles = self.carrito.detalles.copy()

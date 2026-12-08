@@ -18,10 +18,6 @@ class HistorialView:
         self.crear_interfaz()
         self.cargar_dia_actual()
 
-    # -----------------------------------------
-    # INTERFAZ
-    # -----------------------------------------
-
     def crear_interfaz(self):
         titulo = tk.Label(
             self.frame,
@@ -30,9 +26,6 @@ class HistorialView:
         )
         titulo.pack(pady=(20, 15))
 
-        # -----------------------------------------
-        # Contenedor de Fecha y Botones
-        # -----------------------------------------
         frame_fecha = tk.Frame(self.frame)
         frame_fecha.pack(pady=10)
 
@@ -66,9 +59,6 @@ class HistorialView:
         )
         self.btn_menu.pack(side="left", padx=5)
 
-        # -----------------------------------------
-        # Tabla de ventas
-        # -----------------------------------------
         frame_tabla = tk.Frame(self.frame)
         frame_tabla.pack(
             fill="both",
@@ -77,7 +67,7 @@ class HistorialView:
             pady=10
         )
 
-        columnas = ("numero", "hora", "total")
+        columnas = ("numero", "hora", "cajero", "total")
 
         self.tabla = ttk.Treeview(
             frame_tabla,
@@ -87,11 +77,13 @@ class HistorialView:
 
         self.tabla.heading("numero", text="Venta")
         self.tabla.heading("hora", text="Hora")
+        self.tabla.heading("cajero", text="Atendió")
         self.tabla.heading("total", text="Total")
 
-        self.tabla.column("numero", width=100, anchor="center")
-        self.tabla.column("hora", width=150, anchor="center")
-        self.tabla.column("total", width=150, anchor="center")
+        self.tabla.column("numero", width=90, anchor="center")
+        self.tabla.column("hora", width=120, anchor="center")
+        self.tabla.column("cajero", width=170, anchor="center")
+        self.tabla.column("total", width=130, anchor="center")
 
         self.tabla.pack(fill="both", expand=True)
 
@@ -100,9 +92,6 @@ class HistorialView:
             lambda event: self.mostrar_detalles()
         )
 
-        # -----------------------------------------
-        # Resumen
-        # -----------------------------------------
         frame_resumen = tk.Frame(self.frame)
         frame_resumen.pack(fill="x", padx=40, pady=10)
 
@@ -120,9 +109,13 @@ class HistorialView:
         )
         self.lbl_total_vendido.pack(anchor="w")
 
-        # -----------------------------------------
-        # Productos vendidos
-        # -----------------------------------------
+        self.lbl_iva_estimado = tk.Label(
+            frame_resumen,
+            text="IVA estimado (16%): $0.00",
+            font=("Arial", 11)
+        )
+        self.lbl_iva_estimado.pack(anchor="w")
+
         lbl_productos = tk.Label(
             self.frame,
             text="PRODUCTOS VENDIDOS",
@@ -151,19 +144,11 @@ class HistorialView:
             pady=(0, 20)
         )
 
-    # -----------------------------------------
-    # CARGAR FECHA ACTUAL
-    # -----------------------------------------
-
     def cargar_dia_actual(self):
         fecha = datetime.now().strftime("%d/%m/%Y")
         self.txt_fecha.delete(0, tk.END)
         self.txt_fecha.insert(0, fecha)
         self.cargar_historial()
-
-    # -----------------------------------------
-    # CARGAR HISTORIAL
-    # -----------------------------------------
 
     def cargar_historial(self):
         fecha = self.txt_fecha.get().strip()
@@ -187,6 +172,7 @@ class HistorialView:
                     values=(
                         f"#{venta['numero_venta']}",
                         venta["hora"],
+                        venta["cajero"],
                         f"${float(venta['total']):.2f}"
                     )
                 )
@@ -197,6 +183,10 @@ class HistorialView:
 
             self.lbl_total_vendido.config(
                 text=f"Total vendido: ${float(resumen['total_vendido']):.2f}"
+            )
+
+            self.lbl_iva_estimado.config(
+                text=f"IVA estimado (16%): ${float(resumen['iva_estimado']):.2f}"
             )
 
             for fila in self.tabla_productos.get_children():
@@ -217,10 +207,6 @@ class HistorialView:
                 "Error",
                 f"No se pudo cargar el historial.\n\n{e}"
             )
-
-    # -----------------------------------------
-    # DETALLES DE UNA VENTA
-    # -----------------------------------------
 
     def mostrar_detalles(self):
         seleccion = self.tabla.selection()
@@ -265,10 +251,6 @@ class HistorialView:
             pady=20
         )
 
-    # -----------------------------------------
-    # NAVEGACIÓN
-    # -----------------------------------------
-
     def ir_al_menu(self):
-        if self.volver_menu is not None:
+        if callable(self.volver_menu):
             self.volver_menu()

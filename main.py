@@ -1,12 +1,16 @@
 import tkinter as tk
 
+from database.database import crear_tablas
 from views.ventana_principal import VentanaPrincipal
 
 
-ventana = tk.Tk()
+def main():
+    crear_tablas()
 
-app = VentanaPrincipal(
-    ventana
-)
+    ventana = tk.Tk()
+    VentanaPrincipal(ventana)
+    ventana.mainloop()
 
-ventana.mainloop()
+
+if __name__ == "__main__":
+    main()

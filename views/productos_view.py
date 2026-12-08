@@ -1,8 +1,9 @@
+import sqlite3
 import tkinter as tk
 from tkinter import ttk, messagebox
 
+from database.database import conectar
 from database.producto_dao import (
-    listar_productos,
     actualizar_producto,
     dar_de_baja,
     reactivar_producto as dao_reactivar_producto,
@@ -12,12 +13,14 @@ from database.producto_dao import (
     buscar_por_codigo
 )
 from models.producto import Producto
+from utils.sesion import SesionActual
 
 
 class ProductosView:
 
     def __init__(self, parent, volver_menu=None):
         self.volver_menu = volver_menu
+        self.puede_editar = SesionActual.tiene_permiso("productos_editar")
         self.frame = tk.Frame(parent)
         self.crear_interfaz()
         self.cargar_productos()
@@ -32,11 +35,18 @@ class ProductosView:
             text="PRODUCTOS E INVENTARIO",
             font=("Arial", 22, "bold")
         )
-        titulo.pack(pady=(20, 15))
+        titulo.pack(pady=(20, 10))
 
-        # -----------------------------------------
-        # Botones principales
-        # -----------------------------------------
+        if not self.puede_editar:
+            aviso = tk.Label(
+                self.frame,
+                text="Modo solo lectura: tu rol no tiene permiso para modificar inventario.",
+                font=("Arial", 10, "italic")
+            )
+            aviso.pack(pady=(0, 8))
+
+        estado_edicion = "normal" if self.puede_editar else "disabled"
+
         frame_botones = tk.Frame(self.frame)
         frame_botones.pack(pady=10)
 
@@ -44,6 +54,7 @@ class ProductosView:
             frame_botones,
             text="NUEVO PRODUCTO",
             width=15,
+            state=estado_edicion,
             command=self.nuevo_producto
         )
         self.btn_nuevo.pack(side="left", padx=5)
@@ -60,6 +71,7 @@ class ProductosView:
             frame_botones,
             text="EDITAR",
             width=15,
+            state=estado_edicion,
             command=self.editar_producto
         )
         self.btn_editar.pack(side="left", padx=5)
@@ -68,6 +80,7 @@ class ProductosView:
             frame_botones,
             text="AGREGAR EXISTENCIA",
             width=18,
+            state=estado_edicion,
             command=self.agregar_existencia
         )
         self.btn_existencia.pack(side="left", padx=5)
@@ -76,6 +89,7 @@ class ProductosView:
             frame_botones,
             text="DAR DE BAJA",
             width=15,
+            state=estado_edicion,
             command=self.dar_de_baja_producto
         )
         self.btn_baja.pack(side="left", padx=5)
@@ -84,6 +98,7 @@ class ProductosView:
             frame_botones,
             text="REACTIVAR",
             width=15,
+            state=estado_edicion,
             command=self.reactivar_producto
         )
         self.btn_reactivar.pack(side="left", padx=5)
@@ -96,13 +111,10 @@ class ProductosView:
         )
         self.btn_menu.pack(side="left", padx=5)
 
-        # -----------------------------------------
-        # Tabla
-        # -----------------------------------------
         frame_tabla = tk.Frame(self.frame)
         frame_tabla.pack(fill="both", expand=True, padx=30, pady=15)
 
-        columnas = ("id", "codigo", "nombre", "precio", "tipo", "existencia")
+        columnas = ("id", "codigo", "nombre", "precio", "tipo", "existencia", "estado_stock")
 
         self.tabla = ttk.Treeview(
             frame_tabla,
@@ -116,13 +128,15 @@ class ProductosView:
         self.tabla.heading("precio", text="Precio")
         self.tabla.heading("tipo", text="Tipo de venta")
         self.tabla.heading("existencia", text="Existencia")
+        self.tabla.heading("estado_stock", text="Nivel stock")
 
-        self.tabla.column("id", width=60, anchor="center")
-        self.tabla.column("codigo", width=150, anchor="center")
-        self.tabla.column("nombre", width=250)
-        self.tabla.column("precio", width=100, anchor="center")
-        self.tabla.column("tipo", width=120, anchor="center")
-        self.tabla.column("existencia", width=100, anchor="center")
+        self.tabla.column("id", width=55, anchor="center")
+        self.tabla.column("codigo", width=140, anchor="center")
+        self.tabla.column("nombre", width=230)
+        self.tabla.column("precio", width=95, anchor="center")
+        self.tabla.column("tipo", width=105, anchor="center")
+        self.tabla.column("existencia", width=95, anchor="center")
+        self.tabla.column("estado_stock", width=105, anchor="center")
 
         scrollbar = ttk.Scrollbar(
             frame_tabla,
@@ -142,26 +156,42 @@ class ProductosView:
         for fila in self.tabla.get_children():
             self.tabla.delete(fila)
 
-        productos = listar_productos()
+        conexion = conectar()
+        cursor = conexion.cursor()
 
-        for producto in productos:
-            self.tabla.insert(
-                "",
-                tk.END,
-                iid=str(producto.id_producto),
-                values=(
-                    producto.id_producto,
-                    producto.codigo_barras,
-                    producto.nombre,
-                    f"${float(producto.precio):.2f}",
-                    producto.tipo_venta,
-                    producto.existencia
+        try:
+            cursor.execute("""
+                SELECT
+                    id_producto,
+                    codigo_barras,
+                    nombre,
+                    precio,
+                    tipo_venta,
+                    existencia,
+                    clasificar_stock(existencia) AS nivel_stock
+                FROM productos
+                WHERE activo = 1
+                ORDER BY nombre
+            """)
+            filas = cursor.fetchall()
+
+            for fila in filas:
+                self.tabla.insert(
+                    "",
+                    tk.END,
+                    iid=str(fila[0]),
+                    values=(
+                        fila[0],
+                        fila[1],
+                        fila[2],
+                        f"${float(fila[3]):.2f}",
+                        fila[4],
+                        fila[5],
+                        fila[6]
+                    )
                 )
-            )
-
-    # -----------------------------------------
-    # OBTENER PRODUCTO SELECCIONADO
-    # -----------------------------------------
+        finally:
+            conexion.close()
 
     def obtener_seleccionado(self):
         seleccion = self.tabla.selection()
@@ -172,11 +202,19 @@ class ProductosView:
 
         return int(seleccion[0])
 
-    # -----------------------------------------
-    # EDITAR
-    # -----------------------------------------
+    def _verificar_permiso_edicion(self):
+        if not self.puede_editar:
+            messagebox.showwarning(
+                "Permiso denegado",
+                "Tu rol no tiene autorización para modificar productos."
+            )
+            return False
+        return True
 
     def editar_producto(self):
+        if not self._verificar_permiso_edicion():
+            return
+
         id_producto = self.obtener_seleccionado()
         if id_producto is None:
             return
@@ -233,16 +271,17 @@ class ProductosView:
                 self.cargar_productos()
                 messagebox.showinfo("Éxito", "Producto actualizado correctamente.")
 
+            except sqlite3.IntegrityError:
+                messagebox.showerror("Error", "Código duplicado o datos inválidos en BD.")
             except ValueError as e:
                 messagebox.showwarning("Datos inválidos", str(e))
 
         tk.Button(ventana, text="GUARDAR", width=15, command=guardar).pack(pady=20)
 
-    # -----------------------------------------
-    # AGREGAR EXISTENCIA
-    # -----------------------------------------
-
     def agregar_existencia(self):
+        if not self._verificar_permiso_edicion():
+            return
+
         id_producto = self.obtener_seleccionado()
         if id_producto is None:
             return
@@ -281,11 +320,10 @@ class ProductosView:
 
         tk.Button(ventana, text="AGREGAR", width=15, command=guardar).pack(pady=15)
 
-    # -----------------------------------------
-    # DAR DE BAJA
-    # -----------------------------------------
-
     def dar_de_baja_producto(self):
+        if not self._verificar_permiso_edicion():
+            return
+
         id_producto = self.obtener_seleccionado()
         if id_producto is None:
             return
@@ -306,11 +344,10 @@ class ProductosView:
         self.cargar_productos()
         messagebox.showinfo("Éxito", "Producto dado de baja correctamente.")
 
-    # -----------------------------------------
-    # REACTIVAR
-    # -----------------------------------------
-
     def reactivar_producto(self):
+        if not self._verificar_permiso_edicion():
+            return
+
         productos = listar_productos_inactivos()
 
         if not productos:
@@ -399,11 +436,10 @@ class ProductosView:
         )
         boton.pack(pady=15)
 
-    # -----------------------------------------
-    # NUEVO PRODUCTO
-    # -----------------------------------------
-
     def nuevo_producto(self):
+        if not self._verificar_permiso_edicion():
+            return
+
         ventana = tk.Toplevel(self.frame)
         ventana.title("Registrar producto")
         ventana.geometry("450x500")
@@ -416,22 +452,18 @@ class ProductosView:
         )
         titulo.pack(pady=20)
 
-        # Código de barras
         tk.Label(ventana, text="Código de barras:", font=("Arial", 11)).pack(pady=(5, 2))
         txt_codigo = tk.Entry(ventana, width=35, font=("Arial", 11))
         txt_codigo.pack()
 
-        # Nombre
         tk.Label(ventana, text="Nombre:", font=("Arial", 11)).pack(pady=(10, 2))
         txt_nombre = tk.Entry(ventana, width=35, font=("Arial", 11))
         txt_nombre.pack()
 
-        # Precio
         tk.Label(ventana, text="Precio de venta:", font=("Arial", 11)).pack(pady=(10, 2))
         txt_precio = tk.Entry(ventana, width=35, font=("Arial", 11))
         txt_precio.pack()
 
-        # Tipo de venta
         tk.Label(ventana, text="Tipo de venta:", font=("Arial", 11)).pack(pady=(10, 2))
         combo_tipo = ttk.Combobox(
             ventana,
@@ -443,7 +475,6 @@ class ProductosView:
         combo_tipo.current(0)
         combo_tipo.pack()
 
-        # Existencia
         tk.Label(ventana, text="Existencia inicial:", font=("Arial", 11)).pack(pady=(10, 2))
         txt_existencia = tk.Entry(ventana, width=35, font=("Arial", 11))
         txt_existencia.insert(0, "0")
@@ -478,13 +509,11 @@ class ProductosView:
 
                 tipo_venta = combo_tipo.get()
 
-                # Comprobar código duplicado
                 producto_existente = buscar_por_codigo(codigo)
 
                 if producto_existente is not None:
                     raise ValueError("Ya existe un producto con ese código de barras.")
 
-                # Crear producto
                 producto = Producto(
                     codigo_barras=codigo,
                     nombre=nombre,
@@ -500,6 +529,8 @@ class ProductosView:
                 self.cargar_productos()
                 messagebox.showinfo("Éxito", "Producto registrado correctamente.")
 
+            except sqlite3.IntegrityError:
+                messagebox.showerror("Error", "Ese código de barras ya está registrado en la BD.")
             except ValueError as e:
                 messagebox.showwarning("Datos inválidos", str(e))
 
@@ -512,10 +543,6 @@ class ProductosView:
             command=guardar
         )
         boton_guardar.pack(pady=25)
-
-    # -----------------------------------------
-    # NAVEGACIÓN
-    # -----------------------------------------
 
     def ir_al_menu(self):
         if self.volver_menu is not None:

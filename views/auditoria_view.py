@@ -2,12 +2,13 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 from database.database import conectar
+from utils.estilos import COLORES, FUENTES, estilo_boton
 
 
 class AuditoriaView:
 
     def __init__(self, parent, volver_menu=None):
-        self.frame = tk.Frame(parent)
+        self.frame = tk.Frame(parent, bg=COLORES["fondo"])
         self.volver_menu = volver_menu
         self.crear_interfaz()
         self.cargar_auditoria()
@@ -15,32 +16,38 @@ class AuditoriaView:
     def crear_interfaz(self):
         titulo = tk.Label(
             self.frame,
-            text="AUDITORÍA DE PRODUCTOS (TRIGGERS)",
-            font=("Arial", 20, "bold")
+            text="⚡ AUDITORÍA DE PRODUCTOS (TRIGGERS)",
+            font=FUENTES["titulo"],
+            bg=COLORES["fondo"],
+            fg=COLORES["texto"]
         )
-        titulo.pack(pady=(20, 10))
+        titulo.pack(pady=(18, 8))
 
-        frame_top = tk.Frame(self.frame)
+        frame_top = tk.Frame(self.frame, bg=COLORES["fondo"])
         frame_top.pack(pady=8)
 
         btn_actualizar = tk.Button(
             frame_top,
-            text="ACTUALIZAR",
+            text="🔄 ACTUALIZAR",
             width=15,
+            font=FUENTES["boton"],
             command=self.cargar_auditoria
         )
+        estilo_boton(btn_actualizar, "primario")
         btn_actualizar.pack(side="left", padx=6)
 
         btn_menu = tk.Button(
             frame_top,
-            text="VOLVER AL MENÚ",
-            width=18,
+            text="↩️ MENÚ",
+            width=15,
+            font=FUENTES["boton"],
             command=self.ir_al_menu
         )
+        estilo_boton(btn_menu, "secundario")
         btn_menu.pack(side="left", padx=6)
 
-        frame_tabla = tk.Frame(self.frame)
-        frame_tabla.pack(fill="both", expand=True, padx=25, pady=15)
+        frame_tabla = tk.Frame(self.frame, bg=COLORES["fondo"])
+        frame_tabla.pack(fill="both", expand=True, padx=25, pady=12)
 
         columnas = ("id", "producto", "accion", "campo", "anterior", "nuevo", "fecha")
         self.tabla = ttk.Treeview(frame_tabla, columns=columnas, show="headings")

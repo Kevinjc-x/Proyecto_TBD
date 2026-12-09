@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 from database.usuario_dao import autenticar_usuario
+from utils.estilos import COLORES, FUENTES, estilo_boton
 from utils.sesion import SesionActual
 
 
@@ -10,58 +11,103 @@ class LoginView:
     def __init__(self, parent, al_iniciar_sesion):
         self.parent = parent
         self.al_iniciar_sesion = al_iniciar_sesion
-        self.frame = tk.Frame(parent)
+        self.frame = tk.Frame(parent, bg=COLORES["fondo"])
         self.crear_interfaz()
 
     def crear_interfaz(self):
-        contenedor = tk.Frame(self.frame)
-        contenedor.place(relx=0.5, rely=0.5, anchor="center")
+        tarjeta = tk.Frame(
+            self.frame,
+            bg=COLORES["tarjeta"],
+            padx=36,
+            pady=32,
+            highlightbackground=COLORES["azul_borde"],
+            highlightthickness=2
+        )
+        tarjeta.place(relx=0.5, rely=0.5, anchor="center")
 
         titulo = tk.Label(
-            contenedor,
-            text="TIENDA DE ABARROTES",
-            font=("Arial", 22, "bold")
+            tarjeta,
+            text="💠 TIENDA DE ABARROTES",
+            font=FUENTES["titulo"],
+            bg=COLORES["tarjeta"],
+            fg=COLORES["texto"]
         )
-        titulo.pack(pady=(0, 5))
+        titulo.pack(pady=(0, 4))
 
         subtitulo = tk.Label(
-            contenedor,
-            text="Inicio de sesión — Control de acceso por rol",
-            font=("Arial", 11)
+            tarjeta,
+            text="🔐 Acceso al sistema · Control de roles",
+            font=FUENTES["subtitulo"],
+            bg=COLORES["tarjeta"],
+            fg=COLORES["texto_suave"]
         )
         subtitulo.pack(pady=(0, 20))
 
-        tk.Label(contenedor, text="Usuario:", font=("Arial", 11)).pack(anchor="w")
-        self.txt_usuario = tk.Entry(contenedor, width=30, font=("Arial", 12))
-        self.txt_usuario.pack(pady=(3, 12))
+        tk.Label(
+            tarjeta,
+            text="👤 Usuario:",
+            font=FUENTES["etiqueta_bold"],
+            bg=COLORES["tarjeta"],
+            fg=COLORES["texto"]
+        ).pack(anchor="w")
+        self.txt_usuario = tk.Entry(
+            tarjeta,
+            width=30,
+            font=FUENTES["entrada"],
+            bg=COLORES["azul_hielo"],
+            fg=COLORES["texto"],
+            relief="solid",
+            bd=1
+        )
+        self.txt_usuario.pack(pady=(4, 12), ipady=4)
         self.txt_usuario.bind("<Return>", lambda event: self.txt_pin.focus())
 
-        tk.Label(contenedor, text="PIN de acceso:", font=("Arial", 11)).pack(anchor="w")
-        self.txt_pin = tk.Entry(contenedor, width=30, font=("Arial", 12), show="*")
-        self.txt_pin.pack(pady=(3, 18))
+        tk.Label(
+            tarjeta,
+            text="🔑 PIN de acceso:",
+            font=FUENTES["etiqueta_bold"],
+            bg=COLORES["tarjeta"],
+            fg=COLORES["texto"]
+        ).pack(anchor="w")
+        self.txt_pin = tk.Entry(
+            tarjeta,
+            width=30,
+            font=FUENTES["entrada"],
+            bg=COLORES["azul_hielo"],
+            fg=COLORES["texto"],
+            relief="solid",
+            bd=1,
+            show="*"
+        )
+        self.txt_pin.pack(pady=(4, 18), ipady=4)
         self.txt_pin.bind("<Return>", lambda event: self.ingresar())
 
         btn_ingresar = tk.Button(
-            contenedor,
-            text="INICIAR SESIÓN",
+            tarjeta,
+            text="🚀 INICIAR SESIÓN",
             width=24,
             height=2,
-            font=("Arial", 11, "bold"),
+            font=FUENTES["boton"],
             command=self.ingresar
         )
-        btn_ingresar.pack(pady=(0, 12))
+        estilo_boton(btn_ingresar, "primario")
+        btn_ingresar.pack(pady=(0, 14))
 
         ayuda = tk.Label(
-            contenedor,
+            tarjeta,
             text=(
-                "Usuarios iniciales (PIN: 1234):\n"
-                "Admin: daniel, veneranda | Cajero: luis, maria\n"
-                "Almacenista: victor | Consultor: marco"
+                "💡 Usuarios iniciales (PIN: 1234)\n"
+                "Admin: daniel, veneranda  |  Cajero: luis, maria\n"
+                "Almacenista: victor  |  Consultor: marco"
             ),
-            font=("Arial", 9),
+            font=FUENTES["ayuda"],
+            bg=COLORES["azul_hielo"],
+            fg=COLORES["texto"],
+            padx=12,
+            pady=8,
             justify="center"
         )
-        ayuda.pack(pady=(5, 0))
+        ayuda.pack(fill="x")
 
         self.txt_usuario.focus()
 

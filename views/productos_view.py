@@ -13,6 +13,7 @@ from database.producto_dao import (
     buscar_por_codigo
 )
 from models.producto import Producto
+from utils.estilos import COLORES, FUENTES, estilo_boton
 from utils.sesion import SesionActual
 
 
@@ -21,98 +22,61 @@ class ProductosView:
     def __init__(self, parent, volver_menu=None):
         self.volver_menu = volver_menu
         self.puede_editar = SesionActual.tiene_permiso("productos_editar")
-        self.frame = tk.Frame(parent)
+        self.frame = tk.Frame(parent, bg=COLORES["fondo"])
         self.crear_interfaz()
         self.cargar_productos()
-
-    # -----------------------------------------
-    # INTERFAZ
-    # -----------------------------------------
 
     def crear_interfaz(self):
         titulo = tk.Label(
             self.frame,
-            text="PRODUCTOS E INVENTARIO",
-            font=("Arial", 22, "bold")
+            text="📦 PRODUCTOS E INVENTARIO",
+            font=FUENTES["titulo"],
+            bg=COLORES["fondo"],
+            fg=COLORES["texto"]
         )
-        titulo.pack(pady=(20, 10))
+        titulo.pack(pady=(18, 6))
 
         if not self.puede_editar:
             aviso = tk.Label(
                 self.frame,
-                text="Modo solo lectura: tu rol no tiene permiso para modificar inventario.",
-                font=("Arial", 10, "italic")
+                text="🔒 Modo solo lectura: tu rol no tiene permiso para modificar inventario.",
+                font=FUENTES["etiqueta"],
+                bg=COLORES["azul_hielo"],
+                fg=COLORES["texto"],
+                padx=12,
+                pady=4
             )
             aviso.pack(pady=(0, 8))
 
         estado_edicion = "normal" if self.puede_editar else "disabled"
 
-        frame_botones = tk.Frame(self.frame)
-        frame_botones.pack(pady=10)
+        frame_botones = tk.Frame(self.frame, bg=COLORES["fondo"])
+        frame_botones.pack(pady=8)
 
-        self.btn_nuevo = tk.Button(
-            frame_botones,
-            text="NUEVO PRODUCTO",
-            width=15,
-            state=estado_edicion,
-            command=self.nuevo_producto
-        )
-        self.btn_nuevo.pack(side="left", padx=5)
+        botones_cfg = [
+            ("➕ NUEVO", estado_edicion, self.nuevo_producto, "primario", 13),
+            ("🔄 ACTUALIZAR", "normal", self.cargar_productos, "secundario", 13),
+            ("✏️ EDITAR", estado_edicion, self.editar_producto, "secundario", 12),
+            ("📥 EXISTENCIA", estado_edicion, self.agregar_existencia, "primario", 14),
+            ("🗑️ DAR BAJA", estado_edicion, self.dar_de_baja_producto, "peligro", 13),
+            ("♻️ REACTIVAR", estado_edicion, self.reactivar_producto, "secundario", 13),
+            ("↩️ MENÚ", "normal", self.ir_al_menu, "secundario", 12),
+        ]
 
-        self.btn_actualizar = tk.Button(
-            frame_botones,
-            text="ACTUALIZAR",
-            width=15,
-            command=self.cargar_productos
-        )
-        self.btn_actualizar.pack(side="left", padx=5)
+        for texto, estado, cmd, var, ancho in botones_cfg:
+            btn = tk.Button(
+                frame_botones,
+                text=texto,
+                width=ancho,
+                font=FUENTES["boton"],
+                state=estado,
+                command=cmd
+            )
+            estilo_boton(btn, var)
+            btn.pack(side="left", padx=4, pady=3)
 
-        self.btn_editar = tk.Button(
-            frame_botones,
-            text="EDITAR",
-            width=15,
-            state=estado_edicion,
-            command=self.editar_producto
-        )
-        self.btn_editar.pack(side="left", padx=5)
-
-        self.btn_existencia = tk.Button(
-            frame_botones,
-            text="AGREGAR EXISTENCIA",
-            width=18,
-            state=estado_edicion,
-            command=self.agregar_existencia
-        )
-        self.btn_existencia.pack(side="left", padx=5)
-
-        self.btn_baja = tk.Button(
-            frame_botones,
-            text="DAR DE BAJA",
-            width=15,
-            state=estado_edicion,
-            command=self.dar_de_baja_producto
-        )
-        self.btn_baja.pack(side="left", padx=5)
-
-        self.btn_reactivar = tk.Button(
-            frame_botones,
-            text="REACTIVAR",
-            width=15,
-            state=estado_edicion,
-            command=self.reactivar_producto
-        )
-        self.btn_reactivar.pack(side="left", padx=5)
-
-        self.btn_menu = tk.Button(
-            frame_botones,
-            text="VOLVER AL MENÚ",
-            width=18,
-            command=self.ir_al_menu
-        )
-        self.btn_menu.pack(side="left", padx=5)
-
-        frame_tabla = tk.Frame(self.frame)
-        frame_tabla.pack(fill="both", expand=True, padx=30, pady=15)
+        frame_tabla = tk.Frame(self.frame, bg=COLORES["fondo"])
+        frame_tabla.pack(fill="both", expand=True, padx=25, pady=12)
 
         columnas = ("id", "codigo", "nombre", "precio", "tipo", "existencia", "estado_stock")
 
@@ -126,7 +90,7 @@ class ProductosView:
         self.tabla.heading("codigo", text="Código de barras")
         self.tabla.heading("nombre", text="Nombre")
         self.tabla.heading("precio", text="Precio")
-        self.tabla.heading("tipo", text="Tipo de venta")
+        self.tabla.heading("tipo", text="Tipo venta")
         self.tabla.heading("existencia", text="Existencia")
         self.tabla.heading("estado_stock", text="Nivel stock")
 
@@ -134,7 +98,7 @@ class ProductosView:
         self.tabla.column("codigo", width=140, anchor="center")
         self.tabla.column("nombre", width=230)
         self.tabla.column("precio", width=95, anchor="center")
-        self.tabla.column("tipo", width=105, anchor="center")
+        self.tabla.column("tipo", width=100, anchor="center")
         self.tabla.column("existencia", width=95, anchor="center")
         self.tabla.column("estado_stock", width=105, anchor="center")
 
@@ -147,10 +111,6 @@ class ProductosView:
         self.tabla.configure(yscrollcommand=scrollbar.set)
         self.tabla.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
-
-    # -----------------------------------------
-    # CARGAR PRODUCTOS
-    # -----------------------------------------
 
     def cargar_productos(self):
         for fila in self.tabla.get_children():
@@ -222,8 +182,9 @@ class ProductosView:
         fila = self.tabla.item(str(id_producto), "values")
 
         ventana = tk.Toplevel(self.frame)
-        ventana.title("Editar producto")
-        ventana.geometry("450x350")
+        ventana.title("✏️ Editar producto")
+        ventana.geometry("450x360")
+        ventana.configure(bg=COLORES["tarjeta"])
 
         campos = [
             ("Código de barras", fila[1]),
@@ -235,8 +196,22 @@ class ProductosView:
         entradas = []
 
         for texto, valor in campos:
-            tk.Label(ventana, text=texto, font=("Arial", 11)).pack(pady=(10, 2))
-            entrada = tk.Entry(ventana, width=35, font=("Arial", 11))
+            tk.Label(
+                ventana,
+                text=texto,
+                font=FUENTES["etiqueta_bold"],
+                bg=COLORES["tarjeta"],
+                fg=COLORES["texto"]
+            ).pack(pady=(10, 2))
+            entrada = tk.Entry(
+                ventana,
+                width=35,
+                font=FUENTES["entrada"],
+                bg=COLORES["azul_hielo"],
+                fg=COLORES["texto"],
+                relief="solid",
+                bd=1
+            )
             entrada.insert(0, valor)
             entrada.pack()
             entradas.append(entrada)
@@ -276,7 +251,9 @@ class ProductosView:
             except ValueError as e:
                 messagebox.showwarning("Datos inválidos", str(e))
 
-        tk.Button(ventana, text="GUARDAR", width=15, command=guardar).pack(pady=20)
+        btn_g = tk.Button(ventana, text="💾 GUARDAR", width=15, font=FUENTES["boton"], command=guardar)
+        estilo_boton(btn_g, "primario")
+        btn_g.pack(pady=20)
 
     def agregar_existencia(self):
         if not self._verificar_permiso_edicion():
@@ -287,16 +264,27 @@ class ProductosView:
             return
 
         ventana = tk.Toplevel(self.frame)
-        ventana.title("Agregar existencia")
-        ventana.geometry("350x180")
+        ventana.title("📥 Agregar existencia")
+        ventana.geometry("350x190")
+        ventana.configure(bg=COLORES["tarjeta"])
 
         tk.Label(
             ventana,
             text="Cantidad a agregar:",
-            font=("Arial", 11)
-        ).pack(pady=(20, 5))
+            font=FUENTES["etiqueta_bold"],
+            bg=COLORES["tarjeta"],
+            fg=COLORES["texto"]
+        ).pack(pady=(20, 6))
 
-        entrada = tk.Entry(ventana, width=15, font=("Arial", 12))
+        entrada = tk.Entry(
+            ventana,
+            width=15,
+            font=FUENTES["entrada"],
+            bg=COLORES["azul_hielo"],
+            fg=COLORES["texto"],
+            relief="solid",
+            bd=1
+        )
         entrada.pack()
 
         def guardar():
@@ -318,7 +306,9 @@ class ProductosView:
             except ValueError as e:
                 messagebox.showwarning("Cantidad inválida", str(e))
 
-        tk.Button(ventana, text="AGREGAR", width=15, command=guardar).pack(pady=15)
+        btn_a = tk.Button(ventana, text="✅ AGREGAR", width=15, font=FUENTES["boton"], command=guardar)
+        estilo_boton(btn_a, "primario")
+        btn_a.pack(pady=15)
 
     def dar_de_baja_producto(self):
         if not self._verificar_permiso_edicion():
@@ -355,14 +345,17 @@ class ProductosView:
             return
 
         ventana = tk.Toplevel(self.frame)
-        ventana.title("Productos dados de baja")
+        ventana.title("♻️ Productos dados de baja")
         ventana.geometry("850x500")
+        ventana.configure(bg=COLORES["fondo"])
         ventana.resizable(False, False)
 
         titulo = tk.Label(
             ventana,
-            text="PRODUCTOS DADOS DE BAJA",
-            font=("Arial", 18, "bold")
+            text="♻️ PRODUCTOS DADOS DE BAJA",
+            font=FUENTES["seccion"],
+            bg=COLORES["fondo"],
+            fg=COLORES["texto"]
         )
         titulo.pack(pady=15)
 
@@ -428,12 +421,13 @@ class ProductosView:
 
         boton = tk.Button(
             ventana,
-            text="REACTIVAR PRODUCTO",
-            width=20,
+            text="♻️ REACTIVAR PRODUCTO",
+            width=22,
             height=2,
-            font=("Arial", 11),
+            font=FUENTES["boton"],
             command=reactivar
         )
+        estilo_boton(boton, "primario")
         boton.pack(pady=15)
 
     def nuevo_producto(self):
@@ -441,42 +435,45 @@ class ProductosView:
             return
 
         ventana = tk.Toplevel(self.frame)
-        ventana.title("Registrar producto")
+        ventana.title("➕ Registrar producto")
         ventana.geometry("450x500")
+        ventana.configure(bg=COLORES["tarjeta"])
         ventana.resizable(False, False)
 
         titulo = tk.Label(
             ventana,
-            text="REGISTRAR PRODUCTO",
-            font=("Arial", 18, "bold")
+            text="➕ REGISTRAR PRODUCTO",
+            font=FUENTES["seccion"],
+            bg=COLORES["tarjeta"],
+            fg=COLORES["texto"]
         )
-        titulo.pack(pady=20)
+        titulo.pack(pady=18)
 
-        tk.Label(ventana, text="Código de barras:", font=("Arial", 11)).pack(pady=(5, 2))
-        txt_codigo = tk.Entry(ventana, width=35, font=("Arial", 11))
+        tk.Label(ventana, text="Código de barras:", font=FUENTES["etiqueta_bold"], bg=COLORES["tarjeta"], fg=COLORES["texto"]).pack(pady=(5, 2))
+        txt_codigo = tk.Entry(ventana, width=35, font=FUENTES["entrada"], bg=COLORES["azul_hielo"], fg=COLORES["texto"], relief="solid", bd=1)
         txt_codigo.pack()
 
-        tk.Label(ventana, text="Nombre:", font=("Arial", 11)).pack(pady=(10, 2))
-        txt_nombre = tk.Entry(ventana, width=35, font=("Arial", 11))
+        tk.Label(ventana, text="Nombre:", font=FUENTES["etiqueta_bold"], bg=COLORES["tarjeta"], fg=COLORES["texto"]).pack(pady=(10, 2))
+        txt_nombre = tk.Entry(ventana, width=35, font=FUENTES["entrada"], bg=COLORES["azul_hielo"], fg=COLORES["texto"], relief="solid", bd=1)
         txt_nombre.pack()
 
-        tk.Label(ventana, text="Precio de venta:", font=("Arial", 11)).pack(pady=(10, 2))
-        txt_precio = tk.Entry(ventana, width=35, font=("Arial", 11))
+        tk.Label(ventana, text="Precio de venta:", font=FUENTES["etiqueta_bold"], bg=COLORES["tarjeta"], fg=COLORES["texto"]).pack(pady=(10, 2))
+        txt_precio = tk.Entry(ventana, width=35, font=FUENTES["entrada"], bg=COLORES["azul_hielo"], fg=COLORES["texto"], relief="solid", bd=1)
         txt_precio.pack()
 
-        tk.Label(ventana, text="Tipo de venta:", font=("Arial", 11)).pack(pady=(10, 2))
+        tk.Label(ventana, text="Tipo de venta:", font=FUENTES["etiqueta_bold"], bg=COLORES["tarjeta"], fg=COLORES["texto"]).pack(pady=(10, 2))
         combo_tipo = ttk.Combobox(
             ventana,
             values=("pieza", "peso"),
             state="readonly",
             width=32,
-            font=("Arial", 11)
+            font=FUENTES["entrada"]
         )
         combo_tipo.current(0)
         combo_tipo.pack()
 
-        tk.Label(ventana, text="Existencia inicial:", font=("Arial", 11)).pack(pady=(10, 2))
-        txt_existencia = tk.Entry(ventana, width=35, font=("Arial", 11))
+        tk.Label(ventana, text="Existencia inicial:", font=FUENTES["etiqueta_bold"], bg=COLORES["tarjeta"], fg=COLORES["texto"]).pack(pady=(10, 2))
+        txt_existencia = tk.Entry(ventana, width=35, font=FUENTES["entrada"], bg=COLORES["azul_hielo"], fg=COLORES["texto"], relief="solid", bd=1)
         txt_existencia.insert(0, "0")
         txt_existencia.pack()
 
@@ -536,13 +533,14 @@ class ProductosView:
 
         boton_guardar = tk.Button(
             ventana,
-            text="GUARDAR",
+            text="💾 GUARDAR",
             width=15,
             height=2,
-            font=("Arial", 11),
+            font=FUENTES["boton"],
             command=guardar
         )
-        boton_guardar.pack(pady=25)
+        estilo_boton(boton_guardar, "primario")
+        boton_guardar.pack(pady=22)
 
     def ir_al_menu(self):
         if self.volver_menu is not None:

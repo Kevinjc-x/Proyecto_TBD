@@ -7,12 +7,13 @@ from database.venta_dao import (
     obtener_detalles_venta,
     obtener_resumen_dia
 )
+from utils.estilos import COLORES, FUENTES, estilo_boton
 
 
 class HistorialView:
 
     def __init__(self, parent, volver_menu=None):
-        self.frame = tk.Frame(parent)
+        self.frame = tk.Frame(parent, bg=COLORES["fondo"])
         self.volver_menu = volver_menu
 
         self.crear_interfaz()
@@ -21,50 +22,62 @@ class HistorialView:
     def crear_interfaz(self):
         titulo = tk.Label(
             self.frame,
-            text="HISTORIAL DE VENTAS",
-            font=("Arial", 22, "bold")
+            text="🧾 HISTORIAL DE VENTAS",
+            font=FUENTES["titulo"],
+            bg=COLORES["fondo"],
+            fg=COLORES["texto"]
         )
-        titulo.pack(pady=(20, 15))
+        titulo.pack(pady=(18, 12))
 
-        frame_fecha = tk.Frame(self.frame)
-        frame_fecha.pack(pady=10)
+        frame_fecha = tk.Frame(self.frame, bg=COLORES["fondo"])
+        frame_fecha.pack(pady=8)
 
         lbl_fecha = tk.Label(
             frame_fecha,
-            text="Fecha:",
-            font=("Arial", 12)
+            text="📅 Fecha:",
+            font=FUENTES["etiqueta_bold"],
+            bg=COLORES["fondo"],
+            fg=COLORES["texto"]
         )
         lbl_fecha.pack(side="left", padx=5)
 
         self.txt_fecha = tk.Entry(
             frame_fecha,
             width=15,
-            font=("Arial", 12)
+            font=FUENTES["entrada"],
+            bg=COLORES["tarjeta"],
+            fg=COLORES["texto"],
+            relief="solid",
+            bd=1
         )
-        self.txt_fecha.pack(side="left", padx=5)
+        self.txt_fecha.pack(side="left", padx=5, ipady=3)
 
         self.btn_actualizar = tk.Button(
             frame_fecha,
-            text="ACTUALIZAR",
-            width=12,
+            text="🔄 ACTUALIZAR",
+            width=14,
+            font=FUENTES["boton"],
             command=self.cargar_historial
         )
+        estilo_boton(self.btn_actualizar, "primario")
         self.btn_actualizar.pack(side="left", padx=5)
 
         self.btn_menu = tk.Button(
             frame_fecha,
-            text="VOLVER AL MENÚ",
-            width=15,
+            text="↩️ MENÚ",
+            width=13,
+            font=FUENTES["boton"],
             command=self.ir_al_menu
         )
+        estilo_boton(self.btn_menu, "secundario")
         self.btn_menu.pack(side="left", padx=5)
 
-        frame_tabla = tk.Frame(self.frame)
+        frame_tabla = tk.Frame(self.frame, bg=COLORES["fondo"])
         frame_tabla.pack(
             fill="both",
             expand=True,
-            padx=30,
-            pady=10
+            padx=28,
+            pady=8
         )
 
         columnas = ("numero", "hora", "cajero", "total")
@@ -92,36 +105,51 @@ class HistorialView:
             lambda event: self.mostrar_detalles()
         )
 
-        frame_resumen = tk.Frame(self.frame)
-        frame_resumen.pack(fill="x", padx=40, pady=10)
+        frame_resumen = tk.Frame(
+            self.frame,
+            bg=COLORES["tarjeta"],
+            padx=16,
+            pady=10,
+            highlightbackground=COLORES["borde"],
+            highlightthickness=1
+        )
+        frame_resumen.pack(fill="x", padx=32, pady=8)
 
         self.lbl_numero_ventas = tk.Label(
             frame_resumen,
-            text="Número de ventas: 0",
-            font=("Arial", 13, "bold")
+            text="📊 Número de ventas: 0",
+            font=FUENTES["etiqueta_bold"],
+            bg=COLORES["tarjeta"],
+            fg=COLORES["texto"]
         )
         self.lbl_numero_ventas.pack(anchor="w")
 
         self.lbl_total_vendido = tk.Label(
             frame_resumen,
-            text="Total vendido: $0.00",
-            font=("Arial", 13, "bold")
+            text="💰 Total vendido: $0.00",
+            font=FUENTES["etiqueta_bold"],
+            bg=COLORES["tarjeta"],
+            fg=COLORES["texto"]
         )
         self.lbl_total_vendido.pack(anchor="w")
 
         self.lbl_iva_estimado = tk.Label(
             frame_resumen,
-            text="IVA estimado (16%): $0.00",
-            font=("Arial", 11)
+            text="🧮 IVA estimado (16%): $0.00",
+            font=FUENTES["etiqueta"],
+            bg=COLORES["tarjeta"],
+            fg=COLORES["texto_suave"]
         )
         self.lbl_iva_estimado.pack(anchor="w")
 
         lbl_productos = tk.Label(
             self.frame,
-            text="PRODUCTOS VENDIDOS",
-            font=("Arial", 14, "bold")
+            text="📦 PRODUCTOS VENDIDOS",
+            font=FUENTES["seccion"],
+            bg=COLORES["fondo"],
+            fg=COLORES["texto"]
         )
-        lbl_productos.pack(pady=(10, 5))
+        lbl_productos.pack(pady=(8, 4))
 
         columnas_productos = ("producto", "cantidad")
 
@@ -129,7 +157,7 @@ class HistorialView:
             self.frame,
             columns=columnas_productos,
             show="headings",
-            height=6
+            height=5
         )
 
         self.tabla_productos.heading("producto", text="Producto")
@@ -140,8 +168,8 @@ class HistorialView:
 
         self.tabla_productos.pack(
             fill="x",
-            padx=40,
-            pady=(0, 20)
+            padx=32,
+            pady=(0, 16)
         )
 
     def cargar_dia_actual(self):
@@ -178,15 +206,15 @@ class HistorialView:
                 )
 
             self.lbl_numero_ventas.config(
-                text=f"Número de ventas: {resumen['numero_ventas']}"
+                text=f"📊 Número de ventas: {resumen['numero_ventas']}"
             )
 
             self.lbl_total_vendido.config(
-                text=f"Total vendido: ${float(resumen['total_vendido']):.2f}"
+                text=f"💰 Total vendido: ${float(resumen['total_vendido']):.2f}"
             )
 
             self.lbl_iva_estimado.config(
-                text=f"IVA estimado (16%): ${float(resumen['iva_estimado']):.2f}"
+                text=f"🧮 IVA estimado (16%): ${float(resumen['iva_estimado']):.2f}"
             )
 
             for fila in self.tabla_productos.get_children():
@@ -227,22 +255,25 @@ class HistorialView:
         texto = ""
         for detalle in detalles:
             texto += (
-                f"{detalle['nombre']}\n"
-                f"Cantidad: {detalle['cantidad']}\n"
-                f"Precio: ${float(detalle['precio_unitario']):.2f}\n"
+                f"• {detalle['nombre']}\n"
+                f"  Cantidad: {detalle['cantidad']}  |  "
+                f"Precio: ${float(detalle['precio_unitario']):.2f}  |  "
                 f"Subtotal: ${float(detalle['subtotal']):.2f}\n\n"
             )
 
         ventana = tk.Toplevel(self.frame)
-        ventana.title(f"Detalles de venta #{id_venta}")
-        ventana.geometry("450x450")
+        ventana.title(f"🧾 Detalles de venta #{id_venta}")
+        ventana.geometry("460x440")
+        ventana.configure(bg=COLORES["tarjeta"])
 
         lbl = tk.Label(
             ventana,
             text=texto,
-            font=("Arial", 11),
+            font=FUENTES["etiqueta"],
+            bg=COLORES["tarjeta"],
+            fg=COLORES["texto"],
             justify="left",
-            anchor="w"
+            anchor="nw"
         )
         lbl.pack(
             fill="both",
@@ -252,5 +283,5 @@ class HistorialView:
         )
 
     def ir_al_menu(self):
-        if callable(self.volver_menu):
+        if self.volver_menu is not None:
             self.volver_menu()
